@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cea3b8014f5d5284dbe938818e6cccd1, type: 3}
+  m_Name: Level3_Challenging
+  m_EditorClassIdentifier: Assembly-CSharp::NeuroNest.Core.ActivityDifficultyConfig
+  levelNumber: 3
+  levelLabel: 'Level 3: Challenging'
+  levelDescription: 7 mixed tasks, 5 lively distractions, 2 helpful hints.
+  totalTasks: 7
+  maxNumberRange: 20
+  includeSubtraction: 1
+  includePatterns: 1
+  availableHints: 2
+  targetDistractionCount: 5
+  minDistractionInterval: 3.8
+  maxDistractionInterval: 6.5
+  distractionDuration: 6.5
+  enableAuditory: 1
+  enableVisual: 1
+  enableSocial: 1
+  enableEnvironmental: 1

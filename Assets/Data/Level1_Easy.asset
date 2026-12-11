@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cea3b8014f5d5284dbe938818e6cccd1, type: 3}
+  m_Name: Level1_Easy
+  m_EditorClassIdentifier: Assembly-CSharp::NeuroNest.Core.ActivityDifficultyConfig
+  levelNumber: 1
+  levelLabel: 'Level 1: Easy'
+  levelDescription: 5 gentle tasks, 3 light distractions, 3 helpful hints.
+  totalTasks: 5
+  maxNumberRange: 10
+  includeSubtraction: 0
+  includePatterns: 0
+  availableHints: 3
+  targetDistractionCount: 3
+  minDistractionInterval: 7
+  maxDistractionInterval: 11
+  distractionDuration: 6
+  enableAuditory: 1
+  enableVisual: 1
+  enableSocial: 1
+  enableEnvironmental: 0
