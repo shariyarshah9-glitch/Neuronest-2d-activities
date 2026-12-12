@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace NeuroNest.Core
@@ -9,8 +10,10 @@ namespace NeuroNest.Core
     /// </summary>
     public abstract class BaseActivityConfig : ScriptableObject
     {
+        public const string DefaultPlaceholderActivityId = "activity_id";
+
         [Header("Activity Identity")]
-        [SerializeField] private string activityId = "activity_id";
+        [SerializeField] private string activityId = DefaultPlaceholderActivityId;
         [SerializeField] private string activityDisplayName = "NeuroNest Activity";
 
         [Header("Level Identity")]
@@ -33,6 +36,24 @@ namespace NeuroNest.Core
         /// <summary>
         /// Initializes common fields from Editor builders or activity setup scripts.
         /// </summary>
+        public bool HasValidActivityId => IsValidActivityId(activityId);
+
+        public static bool IsValidActivityId(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return false;
+            return !string.Equals(id.Trim(), DefaultPlaceholderActivityId, StringComparison.OrdinalIgnoreCase);
+        }
+
+        protected virtual void OnValidate()
+        {
+            if (!IsValidActivityId(activityId))
+            {
+                Debug.LogWarning(
+                    $"[BaseActivityConfig] Asset '{name}' has an empty or placeholder activityId ('{activityId}'). Set a unique non-placeholder activityId.",
+                    this);
+            }
+        }
+
         protected void ConfigureBase(
             string id,
             string displayName,
@@ -42,7 +63,18 @@ namespace NeuroNest.Core
             int steps,
             int hints)
         {
-            activityId = string.IsNullOrWhiteSpace(id) ? "activity_id" : id.Trim();
+            string trimmedId = id?.Trim() ?? string.Empty;
+            if (!IsValidActivityId(trimmedId))
+            {
+                Debug.LogError(
+                    $"[BaseActivityConfig] Invalid activityId '{id}' passed to ConfigureBase on '{name}'. Empty or default placeholder '{DefaultPlaceholderActivityId}' is not allowed.",
+                    this);
+                throw new ArgumentException(
+                    $"activityId cannot be empty or '{DefaultPlaceholderActivityId}'.",
+                    nameof(id));
+            }
+
+            activityId = trimmedId;
             activityDisplayName = string.IsNullOrWhiteSpace(displayName) ? "NeuroNest Activity" : displayName.Trim();
             levelNumber = Mathf.Clamp(number, 1, 3);
             levelLabel = label ?? string.Empty;

@@ -53,10 +53,27 @@ namespace NeuroNest.Core
 
         public void BeginActivity()
         {
-            _isActivityRunning = true;
+            if (_isActivityRunning)
+            {
+                Debug.LogWarning("[BaseActivityManager] BeginActivity ignored because an activity is already running.", this);
+                return;
+            }
+
             BaseActivityConfig config = ActiveConfig;
-            OnActivityStarted?.Invoke(config);
+            if (config == null)
+            {
+                Debug.LogError("[BaseActivityManager] BeginActivity aborted because no configuration is assigned for the selected level.", this);
+                return;
+            }
+
+            if (!config.HasValidActivityId)
+            {
+                Debug.LogWarning($"[BaseActivityManager] Starting '{config.name}' with an invalid or placeholder activityId ('{config.ActivityId}'). Assign a unique activityId.", config);
+            }
+
+            _isActivityRunning = true;
             HandleActivityStarted(config);
+            OnActivityStarted?.Invoke(config);
         }
 
         public void FinishActivity()
@@ -71,7 +88,7 @@ namespace NeuroNest.Core
         {
             if (!_isActivityRunning)
             {
-                HandleActivityCancelled();
+                Debug.LogWarning("[BaseActivityManager] CancelActivity ignored because no activity is currently running.", this);
                 return;
             }
 

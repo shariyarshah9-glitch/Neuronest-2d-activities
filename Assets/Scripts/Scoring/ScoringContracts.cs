@@ -72,26 +72,63 @@ namespace NeuroNest.Scoring
         public const string DefaultPrototypeDisclaimer =
             "Initial prototype weights are not clinically validated and require psychologist review and pilot validation.";
 
+        public static bool IsFinite(double value)
+        {
+            return !double.IsNaN(value) && !double.IsInfinity(value);
+        }
+
+        private static double Clamp0To100(double value)
+        {
+            if (!IsFinite(value)) return 0.0;
+            if (value < 0.0) return 0.0;
+            if (value > 100.0) return 100.0;
+            return value;
+        }
+
         public static RawMetricEntry MakeRaw(string key, string label, double value, string unit = "", string displayValue = null)
         {
+            bool finite = IsFinite(value);
+            if (!finite)
+            {
+                Debug.LogWarning($"[ScoringUtility] Non-finite raw metric value encountered for '{key}'. Sanitized to 0.");
+            }
+
+            double safeValue = finite ? Math.Round(value, 3) : 0.0;
+            string safeUnit = unit ?? string.Empty;
+            string resolvedDisplay = !string.IsNullOrEmpty(displayValue)
+                ? displayValue
+                : (finite ? $"{Math.Round(safeValue, 2)} {safeUnit}".Trim() : "Invalid");
+
             return new RawMetricEntry
             {
-                key = key,
-                label = label,
-                value = Math.Round(value, 3),
-                unit = unit ?? string.Empty,
-                displayValue = string.IsNullOrEmpty(displayValue) ? $"{Math.Round(value, 2)} {unit}".Trim() : displayValue
+                key = key ?? string.Empty,
+                label = label ?? string.Empty,
+                value = safeValue,
+                unit = safeUnit,
+                displayValue = resolvedDisplay
             };
         }
 
         public static SubScoreEntry MakeApplicableSubScore(string key, string label, double weight, double score0To100, string note = "")
         {
-            double clamped = Math.Round(Mathf.Clamp((float)score0To100, 0f, 100f), 1);
+            double safeWeight = IsFinite(weight) ? Math.Round(Math.Max(0.0, weight), 3) : 0.0;
+            if (!IsFinite(weight))
+            {
+                Debug.LogWarning($"[ScoringUtility] Non-finite weight encountered for '{key}'. Sanitized to 0.");
+            }
+
+            if (!IsFinite(score0To100))
+            {
+                Debug.LogWarning($"[ScoringUtility] Non-finite sub-score encountered for '{key}'. Marked as N/A.");
+                return MakeNotApplicableSubScore(key, label, safeWeight, "Invalid numeric input (NaN/Infinity)");
+            }
+
+            double clamped = Math.Round(Clamp0To100(score0To100), 1);
             return new SubScoreEntry
             {
-                key = key,
-                label = label,
-                weight = Math.Round(Math.Max(0.0, weight), 3),
+                key = key ?? string.Empty,
+                label = label ?? string.Empty,
+                weight = safeWeight,
                 isApplicable = true,
                 score = clamped,
                 displayValue = $"{clamped:F1} / 100",
@@ -101,11 +138,17 @@ namespace NeuroNest.Scoring
 
         public static SubScoreEntry MakeNotApplicableSubScore(string key, string label, double weight, string reason)
         {
+            double safeWeight = IsFinite(weight) ? Math.Round(Math.Max(0.0, weight), 3) : 0.0;
+            if (!IsFinite(weight))
+            {
+                Debug.LogWarning($"[ScoringUtility] Non-finite weight encountered for N/A sub-score '{key}'. Sanitized to 0.");
+            }
+
             return new SubScoreEntry
             {
-                key = key,
-                label = label,
-                weight = Math.Round(Math.Max(0.0, weight), 3),
+                key = key ?? string.Empty,
+                label = label ?? string.Empty,
+                weight = safeWeight,
                 isApplicable = false,
                 score = 0.0,
                 displayValue = "N/A",
@@ -127,32 +170,90 @@ namespace NeuroNest.Scoring
         {
             double applicableWeightSum = 0.0;
             double weightedSum = 0.0;
+            var sanitizedSubScores = new List<SubScoreEntry>();
+            var sanitizedRawMetrics = new List<RawMetricEntry>();
 
             if (subScores != null)
             {
                 for (int i = 0; i < subScores.Count; i++)
                 {
-                    if (subScores[i].isApplicable && subScores[i].weight > 0.0)
+                    SubScoreEntry entry = subScores[i];
+
+                    bool weightValid = IsFinite(entry.weight) && entry.weight > 0.0;
+                    bool scoreValid = IsFinite(entry.score);
+
+                    if (entry.isApplicable && (!weightValid || !scoreValid))
                     {
-                        applicableWeightSum += subScores[i].weight;
+                        if (!IsFinite(entry.weight) || !scoreValid)
+                        {
+                            Debug.LogWarning(
+                                $"[ScoringUtility] Ignoring sub-score '{entry.key}' due to invalid numeric input (weight={entry.weight}, score={entry.score}).");
+                        }
+
+                        sanitizedSubScores.Add(new SubScoreEntry
+                        {
+                            key = entry.key ?? string.Empty,
+                            label = entry.label ?? string.Empty,
+                            weight = IsFinite(entry.weight) ? Math.Round(Math.Max(0.0, entry.weight), 3) : 0.0,
+                            isApplicable = false,
+                            score = 0.0,
+                            displayValue = "N/A",
+                            note = string.IsNullOrEmpty(entry.note) ? "Invalid or zero-weight sub-score excluded" : entry.note
+                        });
+                        continue;
+                    }
+
+                    sanitizedSubScores.Add(entry);
+                    if (entry.isApplicable && weightValid && scoreValid)
+                    {
+                        applicableWeightSum += entry.weight;
                     }
                 }
 
-                if (applicableWeightSum > 0.0001)
+                if (IsFinite(applicableWeightSum) && applicableWeightSum > 0.0001)
                 {
-                    for (int i = 0; i < subScores.Count; i++)
+                    for (int i = 0; i < sanitizedSubScores.Count; i++)
                     {
-                        if (subScores[i].isApplicable && subScores[i].weight > 0.0)
+                        SubScoreEntry entry = sanitizedSubScores[i];
+                        if (entry.isApplicable && IsFinite(entry.weight) && entry.weight > 0.0 && IsFinite(entry.score))
                         {
-                            double normalizedWeight = subScores[i].weight / applicableWeightSum;
-                            weightedSum += subScores[i].score * normalizedWeight;
+                            double normalizedWeight = entry.weight / applicableWeightSum;
+                            double clampedSub = Clamp0To100(entry.score);
+                            weightedSum += clampedSub * normalizedWeight;
                         }
                     }
                 }
             }
 
-            bool hasApplicable = applicableWeightSum > 0.0001;
-            double finalScore = hasApplicable ? Math.Round(Mathf.Clamp((float)weightedSum, 0f, 100f), 1) : 0.0;
+            if (rawMetrics != null)
+            {
+                for (int i = 0; i < rawMetrics.Count; i++)
+                {
+                    RawMetricEntry raw = rawMetrics[i];
+
+                    if (!IsFinite(raw.value))
+                    {
+                        Debug.LogWarning($"[ScoringUtility] Sanitizing non-finite raw metric '{raw.key}' inside BuildWeightedResult.");
+                        sanitizedRawMetrics.Add(new RawMetricEntry
+                        {
+                            key = raw.key ?? string.Empty,
+                            label = raw.label ?? string.Empty,
+                            value = 0.0,
+                            unit = raw.unit ?? string.Empty,
+                            displayValue = "Invalid"
+                        });
+                    }
+                    else
+                    {
+                        sanitizedRawMetrics.Add(raw);
+                    }
+                }
+            }
+
+            bool hasApplicable = IsFinite(applicableWeightSum)
+                                 && applicableWeightSum > 0.0001
+                                 && IsFinite(weightedSum);
+            double finalScore = hasApplicable ? Math.Round(Clamp0To100(weightedSum), 1) : 0.0;
 
             return new ScoreResult
             {
@@ -163,8 +264,8 @@ namespace NeuroNest.Scoring
                 displayFinalScore = hasApplicable ? $"{finalScore:F1} / 100" : "N/A",
                 formulaSummary = formulaSummary ?? string.Empty,
                 prototypeDisclaimer = string.IsNullOrEmpty(disclaimer) ? DefaultPrototypeDisclaimer : disclaimer,
-                subScores = subScores ?? new List<SubScoreEntry>(),
-                rawMetrics = rawMetrics ?? new List<RawMetricEntry>()
+                subScores = sanitizedSubScores,
+                rawMetrics = sanitizedRawMetrics
             };
         }
     }
