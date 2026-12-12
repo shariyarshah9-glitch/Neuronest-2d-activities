@@ -54,6 +54,22 @@ namespace NeuroNest.Editor
             Debug.Log("[NeuroNest HubBuilder] ActivityHub created and connected to ClassroomDistractionDesk (Index 0 & 1).");
         }
 
+        [MenuItem("NeuroNest/Rebuild Activity Hub Only")]
+        public static void RebuildHubOnly()
+        {
+            Font uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Sprite cardSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/RoundedCard.png");
+            Sprite pillSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/RoundedPill.png");
+
+            BuildActivityHubScene(uiFont, cardSprite, pillSprite);
+            RegisterBuildSettings();
+
+            EditorSceneManager.OpenScene(HubScenePath, OpenSceneMode.Single);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[NeuroNest HubBuilder] ActivityHub rebuilt with updated activity cards.");
+        }
+
         private static void BuildActivityHubScene(Font uiFont, Sprite cardSprite, Sprite pillSprite)
         {
             Scene hubScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -100,9 +116,9 @@ namespace NeuroNest.Editor
                 48, new Color(0.12f, 0.20f, 0.32f, 1f), FontStyle.Bold,
                 new Vector2(0.04f, 0.22f), new Vector2(0.65f, 0.72f), TextAnchor.MiddleLeft);
             Text statusText = CreateChildText("StatusText", headerGo.transform, uiFont,
-                "Tap Classroom Distraction Desk to start! Four more activities are coming soon.",
+                "Choose Classroom Distraction Desk or Unexpected Change Day! Three more coming soon.",
                 24, new Color(0.32f, 0.42f, 0.52f, 1f), FontStyle.Normal,
-                new Vector2(0.55f, 0.16f), new Vector2(0.96f, 0.72f), TextAnchor.MiddleRight);
+                new Vector2(0.50f, 0.16f), new Vector2(0.96f, 0.72f), TextAnchor.MiddleRight);
 
             SerializedObject hubSo = new SerializedObject(hubController);
             hubSo.FindProperty("statusText").objectReferenceValue = statusText;
@@ -128,7 +144,7 @@ namespace NeuroNest.Editor
                     tag = "ASD / ADHD • Cognitive Flexibility",
                     summary = "Practice staying calm and picking a helpful backup plan when schedules change.",
                     sceneName = "UnexpectedChangeDay",
-                    isPlayable = false,
+                    isPlayable = true,
                     accentColor = new Color(0.32f, 0.52f, 0.80f, 1f)
                 },
                 new ActivityCardSpec
